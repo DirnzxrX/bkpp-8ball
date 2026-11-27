@@ -1,6 +1,16 @@
 package main
 
-import "fmt"
+import (
+	"html/template"
+	"log"
+	"net/http"
+)
+
+
+type PageData struct {
+	Pertanyaan string
+	Jawaban    string
+}
 
 func main() {
 	var answers = []string{
@@ -16,31 +26,28 @@ func main() {
 		"Sangat meragukan.",
 	}
 
-	fmt.Println("=== MAGIC 8-BALL ===")
+	http.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
+		data := PageData{}
 
-	var seed int = 1
-
-	for {
-		fmt.Print("\nTanya (ketik 'keluar' atau Enter untuk berhenti): ")
-		var tanya string
-
-		n, err := fmt.Scanln(&tanya)
-
-		if n == 0 || tanya == "keluar" {
-			fmt.Println("Sampai jumpa!")
-			break
-		}
-
-		seed += len(tanya)
-
-		for err != nil {
-			var sisa string
-			n, err = fmt.Scanln(&sisa)
-			if n == 0 {
-				break
+		if r.Method == http.MethodPost {
+			pertanyaan := r.FormValue("pertanyaan")
+			if pertanyaan != "" {
+				data.Pertanyaan = pertanyaan
+				
+				seed := len(pertanyaan)
+				data.Jawaban = answers[seed%len(answers)]
 			}
-			seed += len(sisa)
 		}
-		fmt.Println("Magic 8-Ball:", answers[seed%len(answers)])
-	}
+
+		tmpl, err := template.ParseFiles("index.html")
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusInternalServerError)
+			return
+		}
+		
+		tmpl.Execute(w, data)
+	})
+
+	log.Println("Server berjalan! Buka http://localhost:8080 di browser.")
+	http.ListenAndServe(":8080", nil)
 }
